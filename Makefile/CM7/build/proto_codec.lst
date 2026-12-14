@@ -1,0 +1,1418 @@
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 1
+
+
+   1              		.cpu cortex-m7
+   2              		.arch armv7e-m
+   3              		.fpu fpv5-d16
+   4              		.eabi_attribute 28, 1
+   5              		.eabi_attribute 20, 1
+   6              		.eabi_attribute 21, 1
+   7              		.eabi_attribute 23, 3
+   8              		.eabi_attribute 24, 1
+   9              		.eabi_attribute 25, 1
+  10              		.eabi_attribute 26, 1
+  11              		.eabi_attribute 30, 1
+  12              		.eabi_attribute 34, 1
+  13              		.eabi_attribute 18, 4
+  14              		.file	"proto_codec.c"
+  15              		.text
+  16              	.Ltext0:
+  17              		.cfi_sections	.debug_frame
+  18              		.file 1 "../../CM7/Core/Src/proto_codec.c"
+  19              		.section	.text.reset_to_sof,"ax",%progbits
+  20              		.align	1
+  21              		.syntax unified
+  22              		.thumb
+  23              		.thumb_func
+  25              	reset_to_sof:
+  26              	.LVL0:
+  27              	.LFB2:
+   1:../../CM7/Core/Src/proto_codec.c **** #include "proto_codec.h"
+   2:../../CM7/Core/Src/proto_codec.c **** #include <string.h>
+   3:../../CM7/Core/Src/proto_codec.c **** 
+   4:../../CM7/Core/Src/proto_codec.c **** /* CRC-16/MODBUS 多項式 0x8005（反射型 0xA001），低位元組在前、高位元組在後 *
+   5:../../CM7/Core/Src/proto_codec.c **** uint16_t Proto_CRC16_Modbus(const uint8_t *data, size_t len)
+   6:../../CM7/Core/Src/proto_codec.c **** {
+   7:../../CM7/Core/Src/proto_codec.c ****     uint16_t crc = 0xFFFFU;
+   8:../../CM7/Core/Src/proto_codec.c ****     for (size_t i = 0; i < len; i++)
+   9:../../CM7/Core/Src/proto_codec.c ****     {
+  10:../../CM7/Core/Src/proto_codec.c ****         crc ^= (uint16_t)data[i];
+  11:../../CM7/Core/Src/proto_codec.c ****         for (int b = 0; b < 8; b++)
+  12:../../CM7/Core/Src/proto_codec.c ****         {
+  13:../../CM7/Core/Src/proto_codec.c ****             if (crc & 0x0001U)
+  14:../../CM7/Core/Src/proto_codec.c ****             {
+  15:../../CM7/Core/Src/proto_codec.c ****                 crc = (crc >> 1) ^ 0xA001U;
+  16:../../CM7/Core/Src/proto_codec.c ****             }
+  17:../../CM7/Core/Src/proto_codec.c ****             else
+  18:../../CM7/Core/Src/proto_codec.c ****             {
+  19:../../CM7/Core/Src/proto_codec.c ****                 crc >>= 1;
+  20:../../CM7/Core/Src/proto_codec.c ****             }
+  21:../../CM7/Core/Src/proto_codec.c ****         }
+  22:../../CM7/Core/Src/proto_codec.c ****     }
+  23:../../CM7/Core/Src/proto_codec.c ****     return crc;
+  24:../../CM7/Core/Src/proto_codec.c **** }
+  25:../../CM7/Core/Src/proto_codec.c **** 
+  26:../../CM7/Core/Src/proto_codec.c **** size_t Proto_BuildFrame(uint8_t ver_flags,
+  27:../../CM7/Core/Src/proto_codec.c ****                         uint8_t msg_id,
+  28:../../CM7/Core/Src/proto_codec.c ****                         const uint8_t *payload,
+  29:../../CM7/Core/Src/proto_codec.c ****                         uint16_t len,
+  30:../../CM7/Core/Src/proto_codec.c ****                         uint8_t *out_buf,
+  31:../../CM7/Core/Src/proto_codec.c ****                         size_t out_buf_max)
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 2
+
+
+  32:../../CM7/Core/Src/proto_codec.c **** {
+  33:../../CM7/Core/Src/proto_codec.c ****     if (out_buf == NULL || len > PROTO_MAX_PAYLOAD)
+  34:../../CM7/Core/Src/proto_codec.c ****     {
+  35:../../CM7/Core/Src/proto_codec.c ****         return 0U;
+  36:../../CM7/Core/Src/proto_codec.c ****     }
+  37:../../CM7/Core/Src/proto_codec.c ****     if (len > 0U && payload == NULL)
+  38:../../CM7/Core/Src/proto_codec.c ****     {
+  39:../../CM7/Core/Src/proto_codec.c ****         return 0U;
+  40:../../CM7/Core/Src/proto_codec.c ****     }
+  41:../../CM7/Core/Src/proto_codec.c **** 
+  42:../../CM7/Core/Src/proto_codec.c ****     /* 總長度 = SOF(2) + Ver(1) + MsgID(1) + Len(2) + Payload(len) + CRC16(2) */
+  43:../../CM7/Core/Src/proto_codec.c ****     size_t total_len = 2U + PROTO_HEADER_NO_SOF + (size_t)len + PROTO_CRC_LEN;
+  44:../../CM7/Core/Src/proto_codec.c ****     if (out_buf_max < total_len)
+  45:../../CM7/Core/Src/proto_codec.c ****     {
+  46:../../CM7/Core/Src/proto_codec.c ****         return 0U;
+  47:../../CM7/Core/Src/proto_codec.c ****     }
+  48:../../CM7/Core/Src/proto_codec.c **** 
+  49:../../CM7/Core/Src/proto_codec.c ****     size_t idx = 0U;
+  50:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = PROTO_SOF_0;
+  51:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = PROTO_SOF_1;
+  52:../../CM7/Core/Src/proto_codec.c **** 
+  53:../../CM7/Core/Src/proto_codec.c ****     /* 標頭（不含 SOF）從這裡開始，CRC 計算範圍包含 Ver/Flags、MsgID、Len 與 P
+  54:../../CM7/Core/Src/proto_codec.c ****     size_t crc_start_idx = idx;
+  55:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = ver_flags;
+  56:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = msg_id;
+  57:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)(len & 0xFFU);         /* Little-Endian 低位 */
+  58:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)((len >> 8) & 0xFFU);  /* Little-Endian 高位 */
+  59:../../CM7/Core/Src/proto_codec.c **** 
+  60:../../CM7/Core/Src/proto_codec.c ****     if (len > 0U)
+  61:../../CM7/Core/Src/proto_codec.c ****     {
+  62:../../CM7/Core/Src/proto_codec.c ****         memcpy(&out_buf[idx], payload, len);
+  63:../../CM7/Core/Src/proto_codec.c ****         idx += len;
+  64:../../CM7/Core/Src/proto_codec.c ****     }
+  65:../../CM7/Core/Src/proto_codec.c **** 
+  66:../../CM7/Core/Src/proto_codec.c ****     uint16_t crc = Proto_CRC16_Modbus(&out_buf[crc_start_idx], PROTO_HEADER_NO_SOF + (size_t)len);
+  67:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)(crc & 0xFFU);
+  68:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)((crc >> 8) & 0xFFU);
+  69:../../CM7/Core/Src/proto_codec.c **** 
+  70:../../CM7/Core/Src/proto_codec.c ****     return idx;
+  71:../../CM7/Core/Src/proto_codec.c **** }
+  72:../../CM7/Core/Src/proto_codec.c **** 
+  73:../../CM7/Core/Src/proto_codec.c **** static void reset_to_sof(ProtoParser_t *parser, uint8_t current_byte)
+  74:../../CM7/Core/Src/proto_codec.c **** {
+  28              		.loc 1 74 1 view -0
+  29              		.cfi_startproc
+  30              		@ args = 0, pretend = 0, frame = 0
+  31              		@ frame_needed = 0, uses_anonymous_args = 0
+  32              		@ link register save eliminated.
+  75:../../CM7/Core/Src/proto_codec.c ****     parser->hdr_idx = 0U;
+  33              		.loc 1 75 5 view .LVU1
+  34              		.loc 1 75 21 is_stmt 0 view .LVU2
+  35 0000 0023     		movs	r3, #0
+  36 0002 C380     		strh	r3, [r0, #6]	@ movhi
+  76:../../CM7/Core/Src/proto_codec.c ****     parser->payload_idx = 0U;
+  37              		.loc 1 76 5 is_stmt 1 view .LVU3
+  38              		.loc 1 76 25 is_stmt 0 view .LVU4
+  39 0004 0381     		strh	r3, [r0, #8]	@ movhi
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 3
+
+
+  77:../../CM7/Core/Src/proto_codec.c ****     parser->crc_idx = 0U;
+  40              		.loc 1 77 5 is_stmt 1 view .LVU5
+  41              		.loc 1 77 21 is_stmt 0 view .LVU6
+  42 0006 8373     		strb	r3, [r0, #14]
+  78:../../CM7/Core/Src/proto_codec.c ****     parser->expected_len = 0U;
+  43              		.loc 1 78 5 is_stmt 1 view .LVU7
+  44              		.loc 1 78 26 is_stmt 0 view .LVU8
+  45 0008 4381     		strh	r3, [r0, #10]	@ movhi
+  79:../../CM7/Core/Src/proto_codec.c **** 
+  80:../../CM7/Core/Src/proto_codec.c ****     /* 若目前這個位元組剛好是 SOF_0，直接進入 WAIT_SOF1，避免漏掉緊接的合�
+  81:../../CM7/Core/Src/proto_codec.c ****     if (current_byte == PROTO_SOF_0)
+  46              		.loc 1 81 5 is_stmt 1 view .LVU9
+  47              		.loc 1 81 8 is_stmt 0 view .LVU10
+  48 000a 5529     		cmp	r1, #85
+  49 000c 02D0     		beq	.L4
+  82:../../CM7/Core/Src/proto_codec.c ****     {
+  83:../../CM7/Core/Src/proto_codec.c ****         parser->state = PROTO_STATE_WAIT_SOF1;
+  84:../../CM7/Core/Src/proto_codec.c ****     }
+  85:../../CM7/Core/Src/proto_codec.c ****     else
+  86:../../CM7/Core/Src/proto_codec.c ****     {
+  87:../../CM7/Core/Src/proto_codec.c ****         parser->state = PROTO_STATE_WAIT_SOF0;
+  50              		.loc 1 87 9 is_stmt 1 view .LVU11
+  51              		.loc 1 87 23 is_stmt 0 view .LVU12
+  52 000e 0023     		movs	r3, #0
+  53 0010 0370     		strb	r3, [r0]
+  88:../../CM7/Core/Src/proto_codec.c ****     }
+  89:../../CM7/Core/Src/proto_codec.c **** }
+  54              		.loc 1 89 1 view .LVU13
+  55 0012 7047     		bx	lr
+  56              	.L4:
+  83:../../CM7/Core/Src/proto_codec.c ****     }
+  57              		.loc 1 83 9 is_stmt 1 view .LVU14
+  83:../../CM7/Core/Src/proto_codec.c ****     }
+  58              		.loc 1 83 23 is_stmt 0 view .LVU15
+  59 0014 0123     		movs	r3, #1
+  60 0016 0370     		strb	r3, [r0]
+  61 0018 7047     		bx	lr
+  62              		.cfi_endproc
+  63              	.LFE2:
+  65              		.section	.text.Proto_CRC16_Modbus,"ax",%progbits
+  66              		.align	1
+  67              		.global	Proto_CRC16_Modbus
+  68              		.syntax unified
+  69              		.thumb
+  70              		.thumb_func
+  72              	Proto_CRC16_Modbus:
+  73              	.LVL1:
+  74              	.LFB0:
+   6:../../CM7/Core/Src/proto_codec.c ****     uint16_t crc = 0xFFFFU;
+  75              		.loc 1 6 1 is_stmt 1 view -0
+  76              		.cfi_startproc
+  77              		@ args = 0, pretend = 0, frame = 0
+  78              		@ frame_needed = 0, uses_anonymous_args = 0
+   6:../../CM7/Core/Src/proto_codec.c ****     uint16_t crc = 0xFFFFU;
+  79              		.loc 1 6 1 is_stmt 0 view .LVU17
+  80 0000 00B5     		push	{lr}
+  81              	.LCFI0:
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 4
+
+
+  82              		.cfi_def_cfa_offset 4
+  83              		.cfi_offset 14, -4
+  84 0002 8646     		mov	lr, r0
+   7:../../CM7/Core/Src/proto_codec.c ****     for (size_t i = 0; i < len; i++)
+  85              		.loc 1 7 5 is_stmt 1 view .LVU18
+  86              	.LVL2:
+   8:../../CM7/Core/Src/proto_codec.c ****     {
+  87              		.loc 1 8 5 view .LVU19
+  88              	.LBB2:
+   8:../../CM7/Core/Src/proto_codec.c ****     {
+  89              		.loc 1 8 10 view .LVU20
+   8:../../CM7/Core/Src/proto_codec.c ****     {
+  90              		.loc 1 8 17 is_stmt 0 view .LVU21
+  91 0004 4FF0000C 		mov	ip, #0
+  92              	.LBE2:
+   7:../../CM7/Core/Src/proto_codec.c ****     for (size_t i = 0; i < len; i++)
+  93              		.loc 1 7 14 view .LVU22
+  94 0008 4FF6FF70 		movw	r0, #65535
+  95              	.LVL3:
+  96              	.LBB5:
+   8:../../CM7/Core/Src/proto_codec.c ****     {
+  97              		.loc 1 8 5 view .LVU23
+  98 000c 0DE0     		b	.L6
+  99              	.LVL4:
+ 100              	.L8:
+ 101              	.LBB3:
+  19:../../CM7/Core/Src/proto_codec.c ****             }
+ 102              		.loc 1 19 17 is_stmt 1 view .LVU24
+  19:../../CM7/Core/Src/proto_codec.c ****             }
+ 103              		.loc 1 19 21 is_stmt 0 view .LVU25
+ 104 000e 4008     		lsrs	r0, r0, #1
+ 105              	.LVL5:
+ 106              	.L9:
+  11:../../CM7/Core/Src/proto_codec.c ****         {
+ 107              		.loc 1 11 33 is_stmt 1 discriminator 2 view .LVU26
+ 108 0010 0133     		adds	r3, r3, #1
+ 109              	.LVL6:
+ 110              	.L7:
+  11:../../CM7/Core/Src/proto_codec.c ****         {
+ 111              		.loc 1 11 27 discriminator 1 view .LVU27
+ 112 0012 072B     		cmp	r3, #7
+ 113 0014 07DC     		bgt	.L13
+  13:../../CM7/Core/Src/proto_codec.c ****             {
+ 114              		.loc 1 13 13 view .LVU28
+  13:../../CM7/Core/Src/proto_codec.c ****             {
+ 115              		.loc 1 13 16 is_stmt 0 view .LVU29
+ 116 0016 10F0010F 		tst	r0, #1
+ 117 001a F8D0     		beq	.L8
+  15:../../CM7/Core/Src/proto_codec.c ****             }
+ 118              		.loc 1 15 17 is_stmt 1 view .LVU30
+  15:../../CM7/Core/Src/proto_codec.c ****             }
+ 119              		.loc 1 15 21 is_stmt 0 view .LVU31
+ 120 001c 4AF20102 		movw	r2, #40961
+ 121 0020 82EA5000 		eor	r0, r2, r0, lsr #1
+ 122              	.LVL7:
+  15:../../CM7/Core/Src/proto_codec.c ****             }
+ 123              		.loc 1 15 21 view .LVU32
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 5
+
+
+ 124 0024 F4E7     		b	.L9
+ 125              	.L13:
+  15:../../CM7/Core/Src/proto_codec.c ****             }
+ 126              		.loc 1 15 21 view .LVU33
+ 127              	.LBE3:
+   8:../../CM7/Core/Src/proto_codec.c ****     {
+ 128              		.loc 1 8 34 is_stmt 1 discriminator 2 view .LVU34
+ 129 0026 0CF1010C 		add	ip, ip, #1
+ 130              	.LVL8:
+ 131              	.L6:
+   8:../../CM7/Core/Src/proto_codec.c ****     {
+ 132              		.loc 1 8 26 discriminator 1 view .LVU35
+ 133 002a 8C45     		cmp	ip, r1
+ 134 002c 04D2     		bcs	.L14
+  10:../../CM7/Core/Src/proto_codec.c ****         for (int b = 0; b < 8; b++)
+ 135              		.loc 1 10 9 view .LVU36
+  10:../../CM7/Core/Src/proto_codec.c ****         for (int b = 0; b < 8; b++)
+ 136              		.loc 1 10 30 is_stmt 0 view .LVU37
+ 137 002e 1EF80C30 		ldrb	r3, [lr, ip]	@ zero_extendqisi2
+  10:../../CM7/Core/Src/proto_codec.c ****         for (int b = 0; b < 8; b++)
+ 138              		.loc 1 10 13 view .LVU38
+ 139 0032 5840     		eors	r0, r0, r3
+ 140              	.LVL9:
+  11:../../CM7/Core/Src/proto_codec.c ****         {
+ 141              		.loc 1 11 9 is_stmt 1 view .LVU39
+ 142              	.LBB4:
+  11:../../CM7/Core/Src/proto_codec.c ****         {
+ 143              		.loc 1 11 14 view .LVU40
+  11:../../CM7/Core/Src/proto_codec.c ****         {
+ 144              		.loc 1 11 18 is_stmt 0 view .LVU41
+ 145 0034 0023     		movs	r3, #0
+  11:../../CM7/Core/Src/proto_codec.c ****         {
+ 146              		.loc 1 11 9 view .LVU42
+ 147 0036 ECE7     		b	.L7
+ 148              	.LVL10:
+ 149              	.L14:
+  11:../../CM7/Core/Src/proto_codec.c ****         {
+ 150              		.loc 1 11 9 view .LVU43
+ 151              	.LBE4:
+ 152              	.LBE5:
+  23:../../CM7/Core/Src/proto_codec.c **** }
+ 153              		.loc 1 23 5 is_stmt 1 view .LVU44
+  24:../../CM7/Core/Src/proto_codec.c **** 
+ 154              		.loc 1 24 1 is_stmt 0 view .LVU45
+ 155 0038 5DF804FB 		ldr	pc, [sp], #4
+ 156              		.cfi_endproc
+ 157              	.LFE0:
+ 159              		.section	.text.Proto_BuildFrame,"ax",%progbits
+ 160              		.align	1
+ 161              		.global	Proto_BuildFrame
+ 162              		.syntax unified
+ 163              		.thumb
+ 164              		.thumb_func
+ 166              	Proto_BuildFrame:
+ 167              	.LVL11:
+ 168              	.LFB1:
+  32:../../CM7/Core/Src/proto_codec.c ****     if (out_buf == NULL || len > PROTO_MAX_PAYLOAD)
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 6
+
+
+ 169              		.loc 1 32 1 is_stmt 1 view -0
+ 170              		.cfi_startproc
+ 171              		@ args = 8, pretend = 0, frame = 0
+ 172              		@ frame_needed = 0, uses_anonymous_args = 0
+  32:../../CM7/Core/Src/proto_codec.c ****     if (out_buf == NULL || len > PROTO_MAX_PAYLOAD)
+ 173              		.loc 1 32 1 is_stmt 0 view .LVU47
+ 174 0000 70B5     		push	{r4, r5, r6, lr}
+ 175              	.LCFI1:
+ 176              		.cfi_def_cfa_offset 16
+ 177              		.cfi_offset 4, -16
+ 178              		.cfi_offset 5, -12
+ 179              		.cfi_offset 6, -8
+ 180              		.cfi_offset 14, -4
+ 181 0002 1C46     		mov	r4, r3
+ 182 0004 049D     		ldr	r5, [sp, #16]
+  33:../../CM7/Core/Src/proto_codec.c ****     {
+ 183              		.loc 1 33 5 is_stmt 1 view .LVU48
+  33:../../CM7/Core/Src/proto_codec.c ****     {
+ 184              		.loc 1 33 32 is_stmt 0 view .LVU49
+ 185 0006 B3F5807F 		cmp	r3, #256
+ 186 000a 94BF     		ite	ls
+ 187 000c 0023     		movls	r3, #0
+ 188              	.LVL12:
+  33:../../CM7/Core/Src/proto_codec.c ****     {
+ 189              		.loc 1 33 32 view .LVU50
+ 190 000e 0123     		movhi	r3, #1
+  33:../../CM7/Core/Src/proto_codec.c ****     {
+ 191              		.loc 1 33 25 view .LVU51
+ 192 0010 002D     		cmp	r5, #0
+ 193 0012 08BF     		it	eq
+ 194 0014 43F00103 		orreq	r3, r3, #1
+  33:../../CM7/Core/Src/proto_codec.c ****     {
+ 195              		.loc 1 33 8 view .LVU52
+ 196 0018 53BB     		cbnz	r3, .L18
+ 197 001a 1646     		mov	r6, r2
+  37:../../CM7/Core/Src/proto_codec.c ****     {
+ 198              		.loc 1 37 5 is_stmt 1 view .LVU53
+  37:../../CM7/Core/Src/proto_codec.c ****     {
+ 199              		.loc 1 37 18 is_stmt 0 view .LVU54
+ 200 001c 231E     		subs	r3, r4, #0
+ 201 001e 18BF     		it	ne
+ 202 0020 0123     		movne	r3, #1
+ 203 0022 002A     		cmp	r2, #0
+ 204 0024 18BF     		it	ne
+ 205 0026 0023     		movne	r3, #0
+  37:../../CM7/Core/Src/proto_codec.c ****     {
+ 206              		.loc 1 37 8 view .LVU55
+ 207 0028 23BB     		cbnz	r3, .L19
+  43:../../CM7/Core/Src/proto_codec.c ****     if (out_buf_max < total_len)
+ 208              		.loc 1 43 5 is_stmt 1 view .LVU56
+  43:../../CM7/Core/Src/proto_codec.c ****     if (out_buf_max < total_len)
+ 209              		.loc 1 43 12 is_stmt 0 view .LVU57
+ 210 002a 04F10803 		add	r3, r4, #8
+  44:../../CM7/Core/Src/proto_codec.c ****     {
+ 211              		.loc 1 44 5 is_stmt 1 view .LVU58
+  44:../../CM7/Core/Src/proto_codec.c ****     {
+ 212              		.loc 1 44 8 is_stmt 0 view .LVU59
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 7
+
+
+ 213 002e 059A     		ldr	r2, [sp, #20]
+ 214              	.LVL13:
+  44:../../CM7/Core/Src/proto_codec.c ****     {
+ 215              		.loc 1 44 8 view .LVU60
+ 216 0030 9342     		cmp	r3, r2
+ 217 0032 21D8     		bhi	.L20
+  49:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = PROTO_SOF_0;
+ 218              		.loc 1 49 5 is_stmt 1 view .LVU61
+ 219              	.LVL14:
+  50:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = PROTO_SOF_1;
+ 220              		.loc 1 50 5 view .LVU62
+  50:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = PROTO_SOF_1;
+ 221              		.loc 1 50 20 is_stmt 0 view .LVU63
+ 222 0034 5523     		movs	r3, #85
+ 223 0036 2B70     		strb	r3, [r5]
+  51:../../CM7/Core/Src/proto_codec.c **** 
+ 224              		.loc 1 51 5 is_stmt 1 view .LVU64
+ 225              	.LVL15:
+  51:../../CM7/Core/Src/proto_codec.c **** 
+ 226              		.loc 1 51 20 is_stmt 0 view .LVU65
+ 227 0038 AA23     		movs	r3, #170
+ 228 003a 6B70     		strb	r3, [r5, #1]
+  54:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = ver_flags;
+ 229              		.loc 1 54 5 is_stmt 1 view .LVU66
+ 230              	.LVL16:
+  55:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = msg_id;
+ 231              		.loc 1 55 5 view .LVU67
+  55:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = msg_id;
+ 232              		.loc 1 55 20 is_stmt 0 view .LVU68
+ 233 003c A870     		strb	r0, [r5, #2]
+  56:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)(len & 0xFFU);         /* Little-Endian 低位 */
+ 234              		.loc 1 56 5 is_stmt 1 view .LVU69
+ 235              	.LVL17:
+  56:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)(len & 0xFFU);         /* Little-Endian 低位 */
+ 236              		.loc 1 56 20 is_stmt 0 view .LVU70
+ 237 003e E970     		strb	r1, [r5, #3]
+  57:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)((len >> 8) & 0xFFU);  /* Little-Endian 高位 */
+ 238              		.loc 1 57 5 is_stmt 1 view .LVU71
+ 239              	.LVL18:
+  57:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)((len >> 8) & 0xFFU);  /* Little-Endian 高位 */
+ 240              		.loc 1 57 20 is_stmt 0 view .LVU72
+ 241 0040 2C71     		strb	r4, [r5, #4]
+  58:../../CM7/Core/Src/proto_codec.c **** 
+ 242              		.loc 1 58 5 is_stmt 1 view .LVU73
+ 243              	.LVL19:
+  58:../../CM7/Core/Src/proto_codec.c **** 
+ 244              		.loc 1 58 22 is_stmt 0 view .LVU74
+ 245 0042 230A     		lsrs	r3, r4, #8
+  58:../../CM7/Core/Src/proto_codec.c **** 
+ 246              		.loc 1 58 20 view .LVU75
+ 247 0044 6B71     		strb	r3, [r5, #5]
+  60:../../CM7/Core/Src/proto_codec.c ****     {
+ 248              		.loc 1 60 5 is_stmt 1 view .LVU76
+  60:../../CM7/Core/Src/proto_codec.c ****     {
+ 249              		.loc 1 60 8 is_stmt 0 view .LVU77
+ 250 0046 64B9     		cbnz	r4, .L23
+  58:../../CM7/Core/Src/proto_codec.c **** 
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 8
+
+
+ 251              		.loc 1 58 16 view .LVU78
+ 252 0048 0626     		movs	r6, #6
+ 253              	.LVL20:
+ 254              	.L17:
+  66:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)(crc & 0xFFU);
+ 255              		.loc 1 66 5 is_stmt 1 view .LVU79
+  66:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)(crc & 0xFFU);
+ 256              		.loc 1 66 20 is_stmt 0 view .LVU80
+ 257 004a 211D     		adds	r1, r4, #4
+ 258 004c A81C     		adds	r0, r5, #2
+ 259 004e FFF7FEFF 		bl	Proto_CRC16_Modbus
+ 260              	.LVL21:
+ 261 0052 0346     		mov	r3, r0
+ 262              	.LVL22:
+  67:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)((crc >> 8) & 0xFFU);
+ 263              		.loc 1 67 5 is_stmt 1 view .LVU81
+  67:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)((crc >> 8) & 0xFFU);
+ 264              		.loc 1 67 16 is_stmt 0 view .LVU82
+ 265 0054 721C     		adds	r2, r6, #1
+ 266              	.LVL23:
+  67:../../CM7/Core/Src/proto_codec.c ****     out_buf[idx++] = (uint8_t)((crc >> 8) & 0xFFU);
+ 267              		.loc 1 67 20 view .LVU83
+ 268 0056 A855     		strb	r0, [r5, r6]
+  68:../../CM7/Core/Src/proto_codec.c **** 
+ 269              		.loc 1 68 5 is_stmt 1 view .LVU84
+  68:../../CM7/Core/Src/proto_codec.c **** 
+ 270              		.loc 1 68 16 is_stmt 0 view .LVU85
+ 271 0058 B01C     		adds	r0, r6, #2
+ 272              	.LVL24:
+  68:../../CM7/Core/Src/proto_codec.c **** 
+ 273              		.loc 1 68 22 view .LVU86
+ 274 005a C3F30723 		ubfx	r3, r3, #8, #8
+  68:../../CM7/Core/Src/proto_codec.c **** 
+ 275              		.loc 1 68 20 view .LVU87
+ 276 005e AB54     		strb	r3, [r5, r2]
+  70:../../CM7/Core/Src/proto_codec.c **** }
+ 277              		.loc 1 70 5 is_stmt 1 view .LVU88
+  70:../../CM7/Core/Src/proto_codec.c **** }
+ 278              		.loc 1 70 12 is_stmt 0 view .LVU89
+ 279 0060 07E0     		b	.L15
+ 280              	.LVL25:
+ 281              	.L23:
+  62:../../CM7/Core/Src/proto_codec.c ****         idx += len;
+ 282              		.loc 1 62 9 is_stmt 1 view .LVU90
+ 283 0062 2246     		mov	r2, r4
+ 284 0064 3146     		mov	r1, r6
+ 285              	.LVL26:
+  62:../../CM7/Core/Src/proto_codec.c ****         idx += len;
+ 286              		.loc 1 62 9 is_stmt 0 view .LVU91
+ 287 0066 A81D     		adds	r0, r5, #6
+ 288              	.LVL27:
+  62:../../CM7/Core/Src/proto_codec.c ****         idx += len;
+ 289              		.loc 1 62 9 view .LVU92
+ 290 0068 FFF7FEFF 		bl	memcpy
+ 291              	.LVL28:
+  63:../../CM7/Core/Src/proto_codec.c ****     }
+ 292              		.loc 1 63 9 is_stmt 1 view .LVU93
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 9
+
+
+  63:../../CM7/Core/Src/proto_codec.c ****     }
+ 293              		.loc 1 63 13 is_stmt 0 view .LVU94
+ 294 006c A61D     		adds	r6, r4, #6
+ 295              	.LVL29:
+  63:../../CM7/Core/Src/proto_codec.c ****     }
+ 296              		.loc 1 63 13 view .LVU95
+ 297 006e ECE7     		b	.L17
+ 298              	.LVL30:
+ 299              	.L18:
+  35:../../CM7/Core/Src/proto_codec.c ****     }
+ 300              		.loc 1 35 16 view .LVU96
+ 301 0070 0020     		movs	r0, #0
+ 302              	.LVL31:
+ 303              	.L15:
+  71:../../CM7/Core/Src/proto_codec.c **** 
+ 304              		.loc 1 71 1 view .LVU97
+ 305 0072 70BD     		pop	{r4, r5, r6, pc}
+ 306              	.LVL32:
+ 307              	.L19:
+  39:../../CM7/Core/Src/proto_codec.c ****     }
+ 308              		.loc 1 39 16 view .LVU98
+ 309 0074 0020     		movs	r0, #0
+ 310              	.LVL33:
+  39:../../CM7/Core/Src/proto_codec.c ****     }
+ 311              		.loc 1 39 16 view .LVU99
+ 312 0076 FCE7     		b	.L15
+ 313              	.LVL34:
+ 314              	.L20:
+  46:../../CM7/Core/Src/proto_codec.c ****     }
+ 315              		.loc 1 46 16 view .LVU100
+ 316 0078 0020     		movs	r0, #0
+ 317              	.LVL35:
+  46:../../CM7/Core/Src/proto_codec.c ****     }
+ 318              		.loc 1 46 16 view .LVU101
+ 319 007a FAE7     		b	.L15
+ 320              		.cfi_endproc
+ 321              	.LFE1:
+ 323              		.section	.text.Proto_Parser_Init,"ax",%progbits
+ 324              		.align	1
+ 325              		.global	Proto_Parser_Init
+ 326              		.syntax unified
+ 327              		.thumb
+ 328              		.thumb_func
+ 330              	Proto_Parser_Init:
+ 331              	.LVL36:
+ 332              	.LFB3:
+  90:../../CM7/Core/Src/proto_codec.c **** 
+  91:../../CM7/Core/Src/proto_codec.c **** void Proto_Parser_Init(ProtoParser_t *parser, ProtoFrameCallback_t cb, void *user_ctx)
+  92:../../CM7/Core/Src/proto_codec.c **** {
+ 333              		.loc 1 92 1 is_stmt 1 view -0
+ 334              		.cfi_startproc
+ 335              		@ args = 0, pretend = 0, frame = 0
+ 336              		@ frame_needed = 0, uses_anonymous_args = 0
+  93:../../CM7/Core/Src/proto_codec.c ****     if (parser == NULL) return;
+ 337              		.loc 1 93 5 view .LVU103
+ 338              		.loc 1 93 8 is_stmt 0 view .LVU104
+ 339 0000 68B1     		cbz	r0, .L27
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 10
+
+
+  92:../../CM7/Core/Src/proto_codec.c ****     if (parser == NULL) return;
+ 340              		.loc 1 92 1 view .LVU105
+ 341 0002 70B5     		push	{r4, r5, r6, lr}
+ 342              	.LCFI2:
+ 343              		.cfi_def_cfa_offset 16
+ 344              		.cfi_offset 4, -16
+ 345              		.cfi_offset 5, -12
+ 346              		.cfi_offset 6, -8
+ 347              		.cfi_offset 14, -4
+ 348 0004 0D46     		mov	r5, r1
+ 349 0006 1446     		mov	r4, r2
+ 350 0008 0646     		mov	r6, r0
+  94:../../CM7/Core/Src/proto_codec.c ****     memset(parser, 0, sizeof(*parser));
+ 351              		.loc 1 94 5 is_stmt 1 view .LVU106
+ 352 000a 4FF49672 		mov	r2, #300
+ 353              	.LVL37:
+ 354              		.loc 1 94 5 is_stmt 0 view .LVU107
+ 355 000e 0021     		movs	r1, #0
+ 356              	.LVL38:
+ 357              		.loc 1 94 5 view .LVU108
+ 358 0010 FFF7FEFF 		bl	memset
+ 359              	.LVL39:
+  95:../../CM7/Core/Src/proto_codec.c ****     parser->state = PROTO_STATE_WAIT_SOF0;
+ 360              		.loc 1 95 5 is_stmt 1 view .LVU109
+  96:../../CM7/Core/Src/proto_codec.c ****     parser->on_frame = cb;
+ 361              		.loc 1 96 5 view .LVU110
+ 362              		.loc 1 96 22 is_stmt 0 view .LVU111
+ 363 0014 C6F81451 		str	r5, [r6, #276]
+  97:../../CM7/Core/Src/proto_codec.c ****     parser->user_ctx = user_ctx;
+ 364              		.loc 1 97 5 is_stmt 1 view .LVU112
+ 365              		.loc 1 97 22 is_stmt 0 view .LVU113
+ 366 0018 C6F81841 		str	r4, [r6, #280]
+  98:../../CM7/Core/Src/proto_codec.c **** }
+ 367              		.loc 1 98 1 view .LVU114
+ 368 001c 70BD     		pop	{r4, r5, r6, pc}
+ 369              	.LVL40:
+ 370              	.L27:
+ 371              	.LCFI3:
+ 372              		.cfi_def_cfa_offset 0
+ 373              		.cfi_restore 4
+ 374              		.cfi_restore 5
+ 375              		.cfi_restore 6
+ 376              		.cfi_restore 14
+ 377              		.loc 1 98 1 view .LVU115
+ 378 001e 7047     		bx	lr
+ 379              		.cfi_endproc
+ 380              	.LFE3:
+ 382              		.section	.text.Proto_Parser_FeedByte,"ax",%progbits
+ 383              		.align	1
+ 384              		.global	Proto_Parser_FeedByte
+ 385              		.syntax unified
+ 386              		.thumb
+ 387              		.thumb_func
+ 389              	Proto_Parser_FeedByte:
+ 390              	.LVL41:
+ 391              	.LFB4:
+  99:../../CM7/Core/Src/proto_codec.c **** 
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 11
+
+
+ 100:../../CM7/Core/Src/proto_codec.c **** void Proto_Parser_FeedByte(ProtoParser_t *parser, uint8_t byte)
+ 101:../../CM7/Core/Src/proto_codec.c **** {
+ 392              		.loc 1 101 1 is_stmt 1 view -0
+ 393              		.cfi_startproc
+ 394              		@ args = 0, pretend = 0, frame = 0
+ 395              		@ frame_needed = 0, uses_anonymous_args = 0
+ 102:../../CM7/Core/Src/proto_codec.c ****     if (parser == NULL) return;
+ 396              		.loc 1 102 5 view .LVU117
+ 397              		.loc 1 102 8 is_stmt 0 view .LVU118
+ 398 0000 0028     		cmp	r0, #0
+ 399 0002 00F0C380 		beq	.L61
+ 101:../../CM7/Core/Src/proto_codec.c ****     if (parser == NULL) return;
+ 400              		.loc 1 101 1 view .LVU119
+ 401 0006 F8B5     		push	{r3, r4, r5, r6, r7, lr}
+ 402              	.LCFI4:
+ 403              		.cfi_def_cfa_offset 24
+ 404              		.cfi_offset 3, -24
+ 405              		.cfi_offset 4, -20
+ 406              		.cfi_offset 5, -16
+ 407              		.cfi_offset 6, -12
+ 408              		.cfi_offset 7, -8
+ 409              		.cfi_offset 14, -4
+ 410 0008 0D46     		mov	r5, r1
+ 411 000a 0446     		mov	r4, r0
+ 103:../../CM7/Core/Src/proto_codec.c **** 
+ 104:../../CM7/Core/Src/proto_codec.c ****     switch (parser->state)
+ 412              		.loc 1 104 5 is_stmt 1 view .LVU120
+ 413              		.loc 1 104 19 is_stmt 0 view .LVU121
+ 414 000c 0378     		ldrb	r3, [r0]	@ zero_extendqisi2
+ 415              		.loc 1 104 5 view .LVU122
+ 416 000e 052B     		cmp	r3, #5
+ 417 0010 00F2B980 		bhi	.L32
+ 418 0014 DFE803F0 		tbb	[pc, r3]
+ 419              	.L34:
+ 420 0018 03       		.byte	(.L39-.L34)/2
+ 421 0019 08       		.byte	(.L38-.L34)/2
+ 422 001a 17       		.byte	(.L37-.L34)/2
+ 423 001b 43       		.byte	(.L36-.L34)/2
+ 424 001c 51       		.byte	(.L35-.L34)/2
+ 425 001d 57       		.byte	(.L33-.L34)/2
+ 426              		.p2align 1
+ 427              	.L39:
+ 105:../../CM7/Core/Src/proto_codec.c ****     {
+ 106:../../CM7/Core/Src/proto_codec.c ****         case PROTO_STATE_WAIT_SOF0:
+ 107:../../CM7/Core/Src/proto_codec.c ****             if (byte == PROTO_SOF_0)
+ 428              		.loc 1 107 13 is_stmt 1 view .LVU123
+ 429              		.loc 1 107 16 is_stmt 0 view .LVU124
+ 430 001e 5529     		cmp	r1, #85
+ 431 0020 50D1     		bne	.L30
+ 108:../../CM7/Core/Src/proto_codec.c ****             {
+ 109:../../CM7/Core/Src/proto_codec.c ****                 parser->state = PROTO_STATE_WAIT_SOF1;
+ 432              		.loc 1 109 17 is_stmt 1 view .LVU125
+ 433              		.loc 1 109 31 is_stmt 0 view .LVU126
+ 434 0022 0123     		movs	r3, #1
+ 435 0024 0370     		strb	r3, [r0]
+ 436 0026 4DE0     		b	.L30
+ 437              	.L38:
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 12
+
+
+ 110:../../CM7/Core/Src/proto_codec.c ****             }
+ 111:../../CM7/Core/Src/proto_codec.c ****             break;
+ 112:../../CM7/Core/Src/proto_codec.c **** 
+ 113:../../CM7/Core/Src/proto_codec.c ****         case PROTO_STATE_WAIT_SOF1:
+ 114:../../CM7/Core/Src/proto_codec.c ****             if (byte == PROTO_SOF_1)
+ 438              		.loc 1 114 13 is_stmt 1 view .LVU127
+ 439              		.loc 1 114 16 is_stmt 0 view .LVU128
+ 440 0028 AA29     		cmp	r1, #170
+ 441 002a 04D0     		beq	.L64
+ 115:../../CM7/Core/Src/proto_codec.c ****             {
+ 116:../../CM7/Core/Src/proto_codec.c ****                 parser->hdr_idx = 0U;
+ 117:../../CM7/Core/Src/proto_codec.c ****                 parser->state = PROTO_STATE_WAIT_HEADER;
+ 118:../../CM7/Core/Src/proto_codec.c ****             }
+ 119:../../CM7/Core/Src/proto_codec.c ****             else if (byte == PROTO_SOF_0)
+ 442              		.loc 1 119 18 is_stmt 1 view .LVU129
+ 443              		.loc 1 119 21 is_stmt 0 view .LVU130
+ 444 002c 5529     		cmp	r1, #85
+ 445 002e 07D0     		beq	.L65
+ 120:../../CM7/Core/Src/proto_codec.c ****             {
+ 121:../../CM7/Core/Src/proto_codec.c ****                 /* 收到連續 0xAA，維持在 WAIT_SOF1 等待下一個 0x55 */
+ 122:../../CM7/Core/Src/proto_codec.c ****                 parser->state = PROTO_STATE_WAIT_SOF1;
+ 123:../../CM7/Core/Src/proto_codec.c ****             }
+ 124:../../CM7/Core/Src/proto_codec.c ****             else
+ 125:../../CM7/Core/Src/proto_codec.c ****             {
+ 126:../../CM7/Core/Src/proto_codec.c ****                 parser->state = PROTO_STATE_WAIT_SOF0;
+ 446              		.loc 1 126 17 is_stmt 1 view .LVU131
+ 447              		.loc 1 126 31 is_stmt 0 view .LVU132
+ 448 0030 0023     		movs	r3, #0
+ 449 0032 0370     		strb	r3, [r0]
+ 450 0034 46E0     		b	.L30
+ 451              	.L64:
+ 116:../../CM7/Core/Src/proto_codec.c ****                 parser->state = PROTO_STATE_WAIT_HEADER;
+ 452              		.loc 1 116 17 is_stmt 1 view .LVU133
+ 116:../../CM7/Core/Src/proto_codec.c ****                 parser->state = PROTO_STATE_WAIT_HEADER;
+ 453              		.loc 1 116 33 is_stmt 0 view .LVU134
+ 454 0036 0023     		movs	r3, #0
+ 455 0038 C380     		strh	r3, [r0, #6]	@ movhi
+ 117:../../CM7/Core/Src/proto_codec.c ****             }
+ 456              		.loc 1 117 17 is_stmt 1 view .LVU135
+ 117:../../CM7/Core/Src/proto_codec.c ****             }
+ 457              		.loc 1 117 31 is_stmt 0 view .LVU136
+ 458 003a 0223     		movs	r3, #2
+ 459 003c 0370     		strb	r3, [r0]
+ 460 003e 41E0     		b	.L30
+ 461              	.L65:
+ 122:../../CM7/Core/Src/proto_codec.c ****             }
+ 462              		.loc 1 122 17 is_stmt 1 view .LVU137
+ 122:../../CM7/Core/Src/proto_codec.c ****             }
+ 463              		.loc 1 122 31 is_stmt 0 view .LVU138
+ 464 0040 0123     		movs	r3, #1
+ 465 0042 0370     		strb	r3, [r0]
+ 466 0044 3EE0     		b	.L30
+ 467              	.L37:
+ 127:../../CM7/Core/Src/proto_codec.c ****             }
+ 128:../../CM7/Core/Src/proto_codec.c ****             break;
+ 129:../../CM7/Core/Src/proto_codec.c **** 
+ 130:../../CM7/Core/Src/proto_codec.c ****         case PROTO_STATE_WAIT_HEADER:
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 13
+
+
+ 131:../../CM7/Core/Src/proto_codec.c ****             parser->hdr_buf[parser->hdr_idx++] = byte;
+ 468              		.loc 1 131 13 is_stmt 1 view .LVU139
+ 469              		.loc 1 131 35 is_stmt 0 view .LVU140
+ 470 0046 C288     		ldrh	r2, [r0, #6]
+ 471              		.loc 1 131 44 view .LVU141
+ 472 0048 531C     		adds	r3, r2, #1
+ 473 004a 9BB2     		uxth	r3, r3
+ 474 004c C380     		strh	r3, [r0, #6]	@ movhi
+ 475              		.loc 1 131 48 view .LVU142
+ 476 004e 0244     		add	r2, r2, r0
+ 477 0050 5170     		strb	r1, [r2, #1]
+ 132:../../CM7/Core/Src/proto_codec.c ****             if (parser->hdr_idx >= PROTO_HEADER_NO_SOF)
+ 478              		.loc 1 132 13 is_stmt 1 view .LVU143
+ 479              		.loc 1 132 16 is_stmt 0 view .LVU144
+ 480 0052 032B     		cmp	r3, #3
+ 481 0054 36D9     		bls	.L30
+ 482              	.LBB6:
+ 133:../../CM7/Core/Src/proto_codec.c ****             {
+ 134:../../CM7/Core/Src/proto_codec.c ****                 uint16_t pay_len = (uint16_t)parser->hdr_buf[2] |
+ 483              		.loc 1 134 17 is_stmt 1 view .LVU145
+ 484              		.loc 1 134 61 is_stmt 0 view .LVU146
+ 485 0056 C378     		ldrb	r3, [r0, #3]	@ zero_extendqisi2
+ 135:../../CM7/Core/Src/proto_codec.c ****                                    ((uint16_t)parser->hdr_buf[3] << 8);
+ 486              		.loc 1 135 62 view .LVU147
+ 487 0058 0279     		ldrb	r2, [r0, #4]	@ zero_extendqisi2
+ 134:../../CM7/Core/Src/proto_codec.c ****                                    ((uint16_t)parser->hdr_buf[3] << 8);
+ 488              		.loc 1 134 26 view .LVU148
+ 489 005a 43EA0223 		orr	r3, r3, r2, lsl #8
+ 490              	.LVL42:
+ 136:../../CM7/Core/Src/proto_codec.c ****                 if (pay_len > PROTO_MAX_PAYLOAD)
+ 491              		.loc 1 136 17 is_stmt 1 view .LVU149
+ 492              		.loc 1 136 20 is_stmt 0 view .LVU150
+ 493 005e B3F5807F 		cmp	r3, #256
+ 494 0062 0CD8     		bhi	.L66
+ 137:../../CM7/Core/Src/proto_codec.c ****                 {
+ 138:../../CM7/Core/Src/proto_codec.c ****                     parser->len_err_count++;
+ 139:../../CM7/Core/Src/proto_codec.c ****                     parser->resync_count++;
+ 140:../../CM7/Core/Src/proto_codec.c ****                     reset_to_sof(parser, byte);
+ 141:../../CM7/Core/Src/proto_codec.c ****                     break;
+ 142:../../CM7/Core/Src/proto_codec.c ****                 }
+ 143:../../CM7/Core/Src/proto_codec.c **** 
+ 144:../../CM7/Core/Src/proto_codec.c ****                 parser->frame.ver_flags = parser->hdr_buf[0];
+ 495              		.loc 1 144 17 is_stmt 1 view .LVU151
+ 496              		.loc 1 144 58 is_stmt 0 view .LVU152
+ 497 0064 4278     		ldrb	r2, [r0, #1]	@ zero_extendqisi2
+ 498              		.loc 1 144 41 view .LVU153
+ 499 0066 0274     		strb	r2, [r0, #16]
+ 145:../../CM7/Core/Src/proto_codec.c ****                 parser->frame.msg_id    = parser->hdr_buf[1];
+ 500              		.loc 1 145 17 is_stmt 1 view .LVU154
+ 501              		.loc 1 145 58 is_stmt 0 view .LVU155
+ 502 0068 8278     		ldrb	r2, [r0, #2]	@ zero_extendqisi2
+ 503              		.loc 1 145 41 view .LVU156
+ 504 006a 4274     		strb	r2, [r0, #17]
+ 146:../../CM7/Core/Src/proto_codec.c ****                 parser->frame.len       = pay_len;
+ 505              		.loc 1 146 17 is_stmt 1 view .LVU157
+ 506              		.loc 1 146 41 is_stmt 0 view .LVU158
+ 507 006c 4382     		strh	r3, [r0, #18]	@ movhi
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 14
+
+
+ 147:../../CM7/Core/Src/proto_codec.c ****                 parser->expected_len    = pay_len;
+ 508              		.loc 1 147 17 is_stmt 1 view .LVU159
+ 509              		.loc 1 147 41 is_stmt 0 view .LVU160
+ 510 006e 4381     		strh	r3, [r0, #10]	@ movhi
+ 148:../../CM7/Core/Src/proto_codec.c ****                 parser->payload_idx     = 0U;
+ 511              		.loc 1 148 17 is_stmt 1 view .LVU161
+ 512              		.loc 1 148 41 is_stmt 0 view .LVU162
+ 513 0070 0022     		movs	r2, #0
+ 514 0072 0281     		strh	r2, [r0, #8]	@ movhi
+ 149:../../CM7/Core/Src/proto_codec.c ****                 parser->crc_idx         = 0U;
+ 515              		.loc 1 149 17 is_stmt 1 view .LVU163
+ 516              		.loc 1 149 41 is_stmt 0 view .LVU164
+ 517 0074 8273     		strb	r2, [r0, #14]
+ 150:../../CM7/Core/Src/proto_codec.c **** 
+ 151:../../CM7/Core/Src/proto_codec.c ****                 if (pay_len > 0U)
+ 518              		.loc 1 151 17 is_stmt 1 view .LVU165
+ 519              		.loc 1 151 20 is_stmt 0 view .LVU166
+ 520 0076 7BB1     		cbz	r3, .L43
+ 152:../../CM7/Core/Src/proto_codec.c ****                 {
+ 153:../../CM7/Core/Src/proto_codec.c ****                     parser->state = PROTO_STATE_WAIT_PAYLOAD;
+ 521              		.loc 1 153 21 is_stmt 1 view .LVU167
+ 522              		.loc 1 153 35 is_stmt 0 view .LVU168
+ 523 0078 0323     		movs	r3, #3
+ 524              	.LVL43:
+ 525              		.loc 1 153 35 view .LVU169
+ 526 007a 0370     		strb	r3, [r0]
+ 527 007c 22E0     		b	.L30
+ 528              	.LVL44:
+ 529              	.L66:
+ 138:../../CM7/Core/Src/proto_codec.c ****                     parser->resync_count++;
+ 530              		.loc 1 138 21 is_stmt 1 view .LVU170
+ 138:../../CM7/Core/Src/proto_codec.c ****                     parser->resync_count++;
+ 531              		.loc 1 138 27 is_stmt 0 view .LVU171
+ 532 007e D0F82431 		ldr	r3, [r0, #292]
+ 533              	.LVL45:
+ 138:../../CM7/Core/Src/proto_codec.c ****                     parser->resync_count++;
+ 534              		.loc 1 138 42 view .LVU172
+ 535 0082 0133     		adds	r3, r3, #1
+ 536 0084 C0F82431 		str	r3, [r0, #292]
+ 139:../../CM7/Core/Src/proto_codec.c ****                     reset_to_sof(parser, byte);
+ 537              		.loc 1 139 21 is_stmt 1 view .LVU173
+ 139:../../CM7/Core/Src/proto_codec.c ****                     reset_to_sof(parser, byte);
+ 538              		.loc 1 139 27 is_stmt 0 view .LVU174
+ 539 0088 D0F82831 		ldr	r3, [r0, #296]
+ 139:../../CM7/Core/Src/proto_codec.c ****                     reset_to_sof(parser, byte);
+ 540              		.loc 1 139 41 view .LVU175
+ 541 008c 0133     		adds	r3, r3, #1
+ 542 008e C0F82831 		str	r3, [r0, #296]
+ 140:../../CM7/Core/Src/proto_codec.c ****                     break;
+ 543              		.loc 1 140 21 is_stmt 1 view .LVU176
+ 544 0092 FFF7FEFF 		bl	reset_to_sof
+ 545              	.LVL46:
+ 141:../../CM7/Core/Src/proto_codec.c ****                 }
+ 546              		.loc 1 141 21 view .LVU177
+ 547 0096 15E0     		b	.L30
+ 548              	.LVL47:
+ 549              	.L43:
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 15
+
+
+ 154:../../CM7/Core/Src/proto_codec.c ****                 }
+ 155:../../CM7/Core/Src/proto_codec.c ****                 else
+ 156:../../CM7/Core/Src/proto_codec.c ****                 {
+ 157:../../CM7/Core/Src/proto_codec.c ****                     parser->state = PROTO_STATE_WAIT_CRC0;
+ 550              		.loc 1 157 21 view .LVU178
+ 551              		.loc 1 157 35 is_stmt 0 view .LVU179
+ 552 0098 0423     		movs	r3, #4
+ 553              	.LVL48:
+ 554              		.loc 1 157 35 view .LVU180
+ 555 009a 0370     		strb	r3, [r0]
+ 556 009c 12E0     		b	.L30
+ 557              	.LVL49:
+ 558              	.L36:
+ 559              		.loc 1 157 35 view .LVU181
+ 560              	.LBE6:
+ 158:../../CM7/Core/Src/proto_codec.c ****                 }
+ 159:../../CM7/Core/Src/proto_codec.c ****             }
+ 160:../../CM7/Core/Src/proto_codec.c ****             break;
+ 161:../../CM7/Core/Src/proto_codec.c **** 
+ 162:../../CM7/Core/Src/proto_codec.c ****         case PROTO_STATE_WAIT_PAYLOAD:
+ 163:../../CM7/Core/Src/proto_codec.c ****             parser->frame.payload[parser->payload_idx++] = byte;
+ 561              		.loc 1 163 13 is_stmt 1 view .LVU182
+ 562              		.loc 1 163 41 is_stmt 0 view .LVU183
+ 563 009e 0289     		ldrh	r2, [r0, #8]
+ 564              		.loc 1 163 54 view .LVU184
+ 565 00a0 531C     		adds	r3, r2, #1
+ 566 00a2 9BB2     		uxth	r3, r3
+ 567 00a4 0381     		strh	r3, [r0, #8]	@ movhi
+ 568              		.loc 1 163 58 view .LVU185
+ 569 00a6 0244     		add	r2, r2, r0
+ 570 00a8 1175     		strb	r1, [r2, #20]
+ 164:../../CM7/Core/Src/proto_codec.c ****             if (parser->payload_idx >= parser->expected_len)
+ 571              		.loc 1 164 13 is_stmt 1 view .LVU186
+ 572              		.loc 1 164 46 is_stmt 0 view .LVU187
+ 573 00aa 4289     		ldrh	r2, [r0, #10]
+ 574              		.loc 1 164 16 view .LVU188
+ 575 00ac 9342     		cmp	r3, r2
+ 576 00ae 09D3     		bcc	.L30
+ 165:../../CM7/Core/Src/proto_codec.c ****             {
+ 166:../../CM7/Core/Src/proto_codec.c ****                 parser->crc_idx = 0U;
+ 577              		.loc 1 166 17 is_stmt 1 view .LVU189
+ 578              		.loc 1 166 33 is_stmt 0 view .LVU190
+ 579 00b0 0023     		movs	r3, #0
+ 580 00b2 8373     		strb	r3, [r0, #14]
+ 167:../../CM7/Core/Src/proto_codec.c ****                 parser->state = PROTO_STATE_WAIT_CRC0;
+ 581              		.loc 1 167 17 is_stmt 1 view .LVU191
+ 582              		.loc 1 167 31 is_stmt 0 view .LVU192
+ 583 00b4 0423     		movs	r3, #4
+ 584 00b6 0370     		strb	r3, [r0]
+ 585 00b8 04E0     		b	.L30
+ 586              	.L35:
+ 168:../../CM7/Core/Src/proto_codec.c ****             }
+ 169:../../CM7/Core/Src/proto_codec.c ****             break;
+ 170:../../CM7/Core/Src/proto_codec.c **** 
+ 171:../../CM7/Core/Src/proto_codec.c ****         case PROTO_STATE_WAIT_CRC0:
+ 172:../../CM7/Core/Src/proto_codec.c ****             parser->crc_buf[0] = byte;
+ 587              		.loc 1 172 13 is_stmt 1 view .LVU193
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 16
+
+
+ 588              		.loc 1 172 32 is_stmt 0 view .LVU194
+ 589 00ba 0173     		strb	r1, [r0, #12]
+ 173:../../CM7/Core/Src/proto_codec.c ****             parser->crc_idx = 1U;
+ 590              		.loc 1 173 13 is_stmt 1 view .LVU195
+ 591              		.loc 1 173 29 is_stmt 0 view .LVU196
+ 592 00bc 0123     		movs	r3, #1
+ 593 00be 8373     		strb	r3, [r0, #14]
+ 174:../../CM7/Core/Src/proto_codec.c ****             parser->state = PROTO_STATE_WAIT_CRC1;
+ 594              		.loc 1 174 13 is_stmt 1 view .LVU197
+ 595              		.loc 1 174 27 is_stmt 0 view .LVU198
+ 596 00c0 0523     		movs	r3, #5
+ 597 00c2 0370     		strb	r3, [r0]
+ 175:../../CM7/Core/Src/proto_codec.c ****             break;
+ 598              		.loc 1 175 13 is_stmt 1 view .LVU199
+ 599              	.LVL50:
+ 600              	.L30:
+ 176:../../CM7/Core/Src/proto_codec.c **** 
+ 177:../../CM7/Core/Src/proto_codec.c ****         case PROTO_STATE_WAIT_CRC1:
+ 178:../../CM7/Core/Src/proto_codec.c ****         {
+ 179:../../CM7/Core/Src/proto_codec.c ****             parser->crc_buf[1] = byte;
+ 180:../../CM7/Core/Src/proto_codec.c ****             uint16_t recv_crc = (uint16_t)parser->crc_buf[0] |
+ 181:../../CM7/Core/Src/proto_codec.c ****                                 ((uint16_t)parser->crc_buf[1] << 8);
+ 182:../../CM7/Core/Src/proto_codec.c **** 
+ 183:../../CM7/Core/Src/proto_codec.c ****             /* 計算 Ver/Flags + MsgID + Len + Payload 的 CRC16 */
+ 184:../../CM7/Core/Src/proto_codec.c ****             uint16_t calc_crc = Proto_CRC16_Modbus(parser->hdr_buf, PROTO_HEADER_NO_SOF);
+ 185:../../CM7/Core/Src/proto_codec.c ****             if (parser->expected_len > 0U)
+ 186:../../CM7/Core/Src/proto_codec.c ****             {
+ 187:../../CM7/Core/Src/proto_codec.c ****                 /* 串接計算 Payload CRC */
+ 188:../../CM7/Core/Src/proto_codec.c ****                 uint16_t crc = 0xFFFFU;
+ 189:../../CM7/Core/Src/proto_codec.c ****                 for (size_t i = 0; i < PROTO_HEADER_NO_SOF; i++)
+ 190:../../CM7/Core/Src/proto_codec.c ****                 {
+ 191:../../CM7/Core/Src/proto_codec.c ****                     crc ^= (uint16_t)parser->hdr_buf[i];
+ 192:../../CM7/Core/Src/proto_codec.c ****                     for (int b = 0; b < 8; b++)
+ 193:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 194:../../CM7/Core/Src/proto_codec.c ****                 }
+ 195:../../CM7/Core/Src/proto_codec.c ****                 for (uint16_t i = 0; i < parser->expected_len; i++)
+ 196:../../CM7/Core/Src/proto_codec.c ****                 {
+ 197:../../CM7/Core/Src/proto_codec.c ****                     crc ^= (uint16_t)parser->frame.payload[i];
+ 198:../../CM7/Core/Src/proto_codec.c ****                     for (int b = 0; b < 8; b++)
+ 199:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 200:../../CM7/Core/Src/proto_codec.c ****                 }
+ 201:../../CM7/Core/Src/proto_codec.c ****                 calc_crc = crc;
+ 202:../../CM7/Core/Src/proto_codec.c ****             }
+ 203:../../CM7/Core/Src/proto_codec.c **** 
+ 204:../../CM7/Core/Src/proto_codec.c ****             if (recv_crc == calc_crc)
+ 205:../../CM7/Core/Src/proto_codec.c ****             {
+ 206:../../CM7/Core/Src/proto_codec.c ****                 parser->rx_ok_count++;
+ 207:../../CM7/Core/Src/proto_codec.c ****                 if (parser->on_frame != NULL)
+ 208:../../CM7/Core/Src/proto_codec.c ****                 {
+ 209:../../CM7/Core/Src/proto_codec.c ****                     parser->on_frame(&parser->frame, parser->user_ctx);
+ 210:../../CM7/Core/Src/proto_codec.c ****                 }
+ 211:../../CM7/Core/Src/proto_codec.c ****                 parser->state = PROTO_STATE_WAIT_SOF0;
+ 212:../../CM7/Core/Src/proto_codec.c ****             }
+ 213:../../CM7/Core/Src/proto_codec.c ****             else
+ 214:../../CM7/Core/Src/proto_codec.c ****             {
+ 215:../../CM7/Core/Src/proto_codec.c ****                 parser->crc_err_count++;
+ 216:../../CM7/Core/Src/proto_codec.c ****                 parser->resync_count++;
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 17
+
+
+ 217:../../CM7/Core/Src/proto_codec.c ****                 reset_to_sof(parser, byte);
+ 218:../../CM7/Core/Src/proto_codec.c ****             }
+ 219:../../CM7/Core/Src/proto_codec.c ****             break;
+ 220:../../CM7/Core/Src/proto_codec.c ****         }
+ 221:../../CM7/Core/Src/proto_codec.c **** 
+ 222:../../CM7/Core/Src/proto_codec.c ****         default:
+ 223:../../CM7/Core/Src/proto_codec.c ****             parser->state = PROTO_STATE_WAIT_SOF0;
+ 224:../../CM7/Core/Src/proto_codec.c ****             break;
+ 225:../../CM7/Core/Src/proto_codec.c ****     }
+ 226:../../CM7/Core/Src/proto_codec.c **** }
+ 601              		.loc 1 226 1 is_stmt 0 view .LVU200
+ 602 00c4 F8BD     		pop	{r3, r4, r5, r6, r7, pc}
+ 603              	.LVL51:
+ 604              	.L33:
+ 605              	.LBB7:
+ 179:../../CM7/Core/Src/proto_codec.c ****             uint16_t recv_crc = (uint16_t)parser->crc_buf[0] |
+ 606              		.loc 1 179 13 is_stmt 1 view .LVU201
+ 179:../../CM7/Core/Src/proto_codec.c ****             uint16_t recv_crc = (uint16_t)parser->crc_buf[0] |
+ 607              		.loc 1 179 32 is_stmt 0 view .LVU202
+ 608 00c6 4173     		strb	r1, [r0, #13]
+ 180:../../CM7/Core/Src/proto_codec.c ****                                 ((uint16_t)parser->crc_buf[1] << 8);
+ 609              		.loc 1 180 13 is_stmt 1 view .LVU203
+ 180:../../CM7/Core/Src/proto_codec.c ****                                 ((uint16_t)parser->crc_buf[1] << 8);
+ 610              		.loc 1 180 58 is_stmt 0 view .LVU204
+ 611 00c8 067B     		ldrb	r6, [r0, #12]	@ zero_extendqisi2
+ 180:../../CM7/Core/Src/proto_codec.c ****                                 ((uint16_t)parser->crc_buf[1] << 8);
+ 612              		.loc 1 180 22 view .LVU205
+ 613 00ca 46EA0126 		orr	r6, r6, r1, lsl #8
+ 614              	.LVL52:
+ 184:../../CM7/Core/Src/proto_codec.c ****             if (parser->expected_len > 0U)
+ 615              		.loc 1 184 13 is_stmt 1 view .LVU206
+ 184:../../CM7/Core/Src/proto_codec.c ****             if (parser->expected_len > 0U)
+ 616              		.loc 1 184 33 is_stmt 0 view .LVU207
+ 617 00ce 0421     		movs	r1, #4
+ 618              	.LVL53:
+ 184:../../CM7/Core/Src/proto_codec.c ****             if (parser->expected_len > 0U)
+ 619              		.loc 1 184 33 view .LVU208
+ 620 00d0 0130     		adds	r0, r0, #1
+ 621              	.LVL54:
+ 184:../../CM7/Core/Src/proto_codec.c ****             if (parser->expected_len > 0U)
+ 622              		.loc 1 184 33 view .LVU209
+ 623 00d2 FFF7FEFF 		bl	Proto_CRC16_Modbus
+ 624              	.LVL55:
+ 185:../../CM7/Core/Src/proto_codec.c ****             {
+ 625              		.loc 1 185 13 is_stmt 1 view .LVU210
+ 185:../../CM7/Core/Src/proto_codec.c ****             {
+ 626              		.loc 1 185 23 is_stmt 0 view .LVU211
+ 627 00d6 6789     		ldrh	r7, [r4, #10]
+ 185:../../CM7/Core/Src/proto_codec.c ****             {
+ 628              		.loc 1 185 16 view .LVU212
+ 629 00d8 47BB     		cbnz	r7, .L59
+ 630              	.LVL56:
+ 631              	.L45:
+ 204:../../CM7/Core/Src/proto_codec.c ****             {
+ 632              		.loc 1 204 13 is_stmt 1 view .LVU213
+ 204:../../CM7/Core/Src/proto_codec.c ****             {
+ 633              		.loc 1 204 16 is_stmt 0 view .LVU214
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 18
+
+
+ 634 00da B042     		cmp	r0, r6
+ 635 00dc 44D1     		bne	.L57
+ 206:../../CM7/Core/Src/proto_codec.c ****                 if (parser->on_frame != NULL)
+ 636              		.loc 1 206 17 is_stmt 1 view .LVU215
+ 206:../../CM7/Core/Src/proto_codec.c ****                 if (parser->on_frame != NULL)
+ 637              		.loc 1 206 23 is_stmt 0 view .LVU216
+ 638 00de D4F81C31 		ldr	r3, [r4, #284]
+ 206:../../CM7/Core/Src/proto_codec.c ****                 if (parser->on_frame != NULL)
+ 639              		.loc 1 206 36 view .LVU217
+ 640 00e2 0133     		adds	r3, r3, #1
+ 641 00e4 C4F81C31 		str	r3, [r4, #284]
+ 207:../../CM7/Core/Src/proto_codec.c ****                 {
+ 642              		.loc 1 207 17 is_stmt 1 view .LVU218
+ 207:../../CM7/Core/Src/proto_codec.c ****                 {
+ 643              		.loc 1 207 27 is_stmt 0 view .LVU219
+ 644 00e8 D4F81431 		ldr	r3, [r4, #276]
+ 207:../../CM7/Core/Src/proto_codec.c ****                 {
+ 645              		.loc 1 207 20 view .LVU220
+ 646 00ec 23B1     		cbz	r3, .L58
+ 209:../../CM7/Core/Src/proto_codec.c ****                 }
+ 647              		.loc 1 209 21 is_stmt 1 view .LVU221
+ 648 00ee D4F81811 		ldr	r1, [r4, #280]
+ 649 00f2 04F11000 		add	r0, r4, #16
+ 650              	.LVL57:
+ 209:../../CM7/Core/Src/proto_codec.c ****                 }
+ 651              		.loc 1 209 21 is_stmt 0 view .LVU222
+ 652 00f6 9847     		blx	r3
+ 653              	.LVL58:
+ 654              	.L58:
+ 211:../../CM7/Core/Src/proto_codec.c ****             }
+ 655              		.loc 1 211 17 is_stmt 1 view .LVU223
+ 211:../../CM7/Core/Src/proto_codec.c ****             }
+ 656              		.loc 1 211 31 is_stmt 0 view .LVU224
+ 657 00f8 0023     		movs	r3, #0
+ 658 00fa 2370     		strb	r3, [r4]
+ 659 00fc E2E7     		b	.L30
+ 660              	.LVL59:
+ 661              	.L47:
+ 662              	.LBB8:
+ 663              	.LBB9:
+ 664              	.LBB10:
+ 193:../../CM7/Core/Src/proto_codec.c ****                 }
+ 665              		.loc 1 193 29 discriminator 2 view .LVU225
+ 666 00fe C0F34F00 		ubfx	r0, r0, #1, #16
+ 667              	.LVL60:
+ 668              	.L48:
+ 192:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 669              		.loc 1 192 45 is_stmt 1 discriminator 4 view .LVU226
+ 670 0102 0133     		adds	r3, r3, #1
+ 671              	.LVL61:
+ 672              	.L46:
+ 192:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 673              		.loc 1 192 39 discriminator 2 view .LVU227
+ 674 0104 072B     		cmp	r3, #7
+ 675 0106 08DC     		bgt	.L67
+ 193:../../CM7/Core/Src/proto_codec.c ****                 }
+ 676              		.loc 1 193 25 view .LVU228
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 19
+
+
+ 193:../../CM7/Core/Src/proto_codec.c ****                 }
+ 677              		.loc 1 193 29 is_stmt 0 view .LVU229
+ 678 0108 10F0010F 		tst	r0, #1
+ 679 010c F7D0     		beq	.L47
+ 193:../../CM7/Core/Src/proto_codec.c ****                 }
+ 680              		.loc 1 193 29 discriminator 1 view .LVU230
+ 681 010e 4AF20102 		movw	r2, #40961
+ 682 0112 82EA5002 		eor	r2, r2, r0, lsr #1
+ 683 0116 90B2     		uxth	r0, r2
+ 684              	.LVL62:
+ 193:../../CM7/Core/Src/proto_codec.c ****                 }
+ 685              		.loc 1 193 29 discriminator 1 view .LVU231
+ 686 0118 F3E7     		b	.L48
+ 687              	.LVL63:
+ 688              	.L67:
+ 193:../../CM7/Core/Src/proto_codec.c ****                 }
+ 689              		.loc 1 193 29 discriminator 1 view .LVU232
+ 690              	.LBE10:
+ 189:../../CM7/Core/Src/proto_codec.c ****                 {
+ 691              		.loc 1 189 62 is_stmt 1 discriminator 2 view .LVU233
+ 692 011a 0131     		adds	r1, r1, #1
+ 693              	.LVL64:
+ 694              	.L44:
+ 189:../../CM7/Core/Src/proto_codec.c ****                 {
+ 695              		.loc 1 189 38 discriminator 1 view .LVU234
+ 696 011c 0329     		cmp	r1, #3
+ 697 011e 09D8     		bhi	.L68
+ 191:../../CM7/Core/Src/proto_codec.c ****                     for (int b = 0; b < 8; b++)
+ 698              		.loc 1 191 21 view .LVU235
+ 191:../../CM7/Core/Src/proto_codec.c ****                     for (int b = 0; b < 8; b++)
+ 699              		.loc 1 191 53 is_stmt 0 view .LVU236
+ 700 0120 6318     		adds	r3, r4, r1
+ 701 0122 5B78     		ldrb	r3, [r3, #1]	@ zero_extendqisi2
+ 191:../../CM7/Core/Src/proto_codec.c ****                     for (int b = 0; b < 8; b++)
+ 702              		.loc 1 191 25 view .LVU237
+ 703 0124 4340     		eors	r3, r3, r0
+ 704 0126 98B2     		uxth	r0, r3
+ 705              	.LVL65:
+ 192:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 706              		.loc 1 192 21 is_stmt 1 view .LVU238
+ 707              	.LBB11:
+ 192:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 708              		.loc 1 192 26 view .LVU239
+ 192:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 709              		.loc 1 192 30 is_stmt 0 view .LVU240
+ 710 0128 0023     		movs	r3, #0
+ 192:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 711              		.loc 1 192 21 view .LVU241
+ 712 012a EBE7     		b	.L46
+ 713              	.LVL66:
+ 714              	.L59:
+ 192:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 715              		.loc 1 192 21 view .LVU242
+ 716              	.LBE11:
+ 189:../../CM7/Core/Src/proto_codec.c ****                 {
+ 717              		.loc 1 189 29 view .LVU243
+ 718 012c 0021     		movs	r1, #0
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 20
+
+
+ 719              	.LBE9:
+ 188:../../CM7/Core/Src/proto_codec.c ****                 for (size_t i = 0; i < PROTO_HEADER_NO_SOF; i++)
+ 720              		.loc 1 188 26 view .LVU244
+ 721 012e 4FF6FF70 		movw	r0, #65535
+ 722              	.LVL67:
+ 188:../../CM7/Core/Src/proto_codec.c ****                 for (size_t i = 0; i < PROTO_HEADER_NO_SOF; i++)
+ 723              		.loc 1 188 26 view .LVU245
+ 724 0132 F3E7     		b	.L44
+ 725              	.LVL68:
+ 726              	.L68:
+ 727              	.LBB12:
+ 195:../../CM7/Core/Src/proto_codec.c ****                 {
+ 728              		.loc 1 195 31 view .LVU246
+ 729 0134 0021     		movs	r1, #0
+ 730              	.LVL69:
+ 195:../../CM7/Core/Src/proto_codec.c ****                 {
+ 731              		.loc 1 195 31 view .LVU247
+ 732 0136 0FE0     		b	.L51
+ 733              	.LVL70:
+ 734              	.L53:
+ 735              	.LBB13:
+ 199:../../CM7/Core/Src/proto_codec.c ****                 }
+ 736              		.loc 1 199 29 discriminator 2 view .LVU248
+ 737 0138 C0F34F00 		ubfx	r0, r0, #1, #16
+ 738              	.LVL71:
+ 739              	.L54:
+ 198:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 740              		.loc 1 198 45 is_stmt 1 discriminator 4 view .LVU249
+ 741 013c 0133     		adds	r3, r3, #1
+ 742              	.LVL72:
+ 743              	.L52:
+ 198:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 744              		.loc 1 198 39 discriminator 2 view .LVU250
+ 745 013e 072B     		cmp	r3, #7
+ 746 0140 08DC     		bgt	.L69
+ 199:../../CM7/Core/Src/proto_codec.c ****                 }
+ 747              		.loc 1 199 25 view .LVU251
+ 199:../../CM7/Core/Src/proto_codec.c ****                 }
+ 748              		.loc 1 199 29 is_stmt 0 view .LVU252
+ 749 0142 10F0010F 		tst	r0, #1
+ 750 0146 F7D0     		beq	.L53
+ 199:../../CM7/Core/Src/proto_codec.c ****                 }
+ 751              		.loc 1 199 29 discriminator 1 view .LVU253
+ 752 0148 4AF20102 		movw	r2, #40961
+ 753 014c 82EA5002 		eor	r2, r2, r0, lsr #1
+ 754 0150 90B2     		uxth	r0, r2
+ 755              	.LVL73:
+ 199:../../CM7/Core/Src/proto_codec.c ****                 }
+ 756              		.loc 1 199 29 discriminator 1 view .LVU254
+ 757 0152 F3E7     		b	.L54
+ 758              	.LVL74:
+ 759              	.L69:
+ 199:../../CM7/Core/Src/proto_codec.c ****                 }
+ 760              		.loc 1 199 29 discriminator 1 view .LVU255
+ 761              	.LBE13:
+ 195:../../CM7/Core/Src/proto_codec.c ****                 {
+ 762              		.loc 1 195 65 is_stmt 1 discriminator 2 view .LVU256
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 21
+
+
+ 763 0154 0131     		adds	r1, r1, #1
+ 764              	.LVL75:
+ 195:../../CM7/Core/Src/proto_codec.c ****                 {
+ 765              		.loc 1 195 65 is_stmt 0 discriminator 2 view .LVU257
+ 766 0156 89B2     		uxth	r1, r1
+ 767              	.LVL76:
+ 768              	.L51:
+ 195:../../CM7/Core/Src/proto_codec.c ****                 {
+ 769              		.loc 1 195 40 is_stmt 1 discriminator 1 view .LVU258
+ 770 0158 8F42     		cmp	r7, r1
+ 771 015a BED9     		bls	.L45
+ 197:../../CM7/Core/Src/proto_codec.c ****                     for (int b = 0; b < 8; b++)
+ 772              		.loc 1 197 21 view .LVU259
+ 197:../../CM7/Core/Src/proto_codec.c ****                     for (int b = 0; b < 8; b++)
+ 773              		.loc 1 197 59 is_stmt 0 view .LVU260
+ 774 015c 6318     		adds	r3, r4, r1
+ 775 015e 1B7D     		ldrb	r3, [r3, #20]	@ zero_extendqisi2
+ 197:../../CM7/Core/Src/proto_codec.c ****                     for (int b = 0; b < 8; b++)
+ 776              		.loc 1 197 25 view .LVU261
+ 777 0160 4340     		eors	r3, r3, r0
+ 778 0162 98B2     		uxth	r0, r3
+ 779              	.LVL77:
+ 198:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 780              		.loc 1 198 21 is_stmt 1 view .LVU262
+ 781              	.LBB14:
+ 198:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 782              		.loc 1 198 26 view .LVU263
+ 198:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 783              		.loc 1 198 30 is_stmt 0 view .LVU264
+ 784 0164 0023     		movs	r3, #0
+ 198:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 785              		.loc 1 198 21 view .LVU265
+ 786 0166 EAE7     		b	.L52
+ 787              	.LVL78:
+ 788              	.L57:
+ 198:../../CM7/Core/Src/proto_codec.c ****                         crc = (crc & 1U) ? ((crc >> 1) ^ 0xA001U) : (crc >> 1);
+ 789              		.loc 1 198 21 view .LVU266
+ 790              	.LBE14:
+ 791              	.LBE12:
+ 792              	.LBE8:
+ 215:../../CM7/Core/Src/proto_codec.c ****                 parser->resync_count++;
+ 793              		.loc 1 215 17 is_stmt 1 view .LVU267
+ 215:../../CM7/Core/Src/proto_codec.c ****                 parser->resync_count++;
+ 794              		.loc 1 215 23 is_stmt 0 view .LVU268
+ 795 0168 D4F82031 		ldr	r3, [r4, #288]
+ 215:../../CM7/Core/Src/proto_codec.c ****                 parser->resync_count++;
+ 796              		.loc 1 215 38 view .LVU269
+ 797 016c 0133     		adds	r3, r3, #1
+ 798 016e C4F82031 		str	r3, [r4, #288]
+ 216:../../CM7/Core/Src/proto_codec.c ****                 reset_to_sof(parser, byte);
+ 799              		.loc 1 216 17 is_stmt 1 view .LVU270
+ 216:../../CM7/Core/Src/proto_codec.c ****                 reset_to_sof(parser, byte);
+ 800              		.loc 1 216 23 is_stmt 0 view .LVU271
+ 801 0172 D4F82831 		ldr	r3, [r4, #296]
+ 216:../../CM7/Core/Src/proto_codec.c ****                 reset_to_sof(parser, byte);
+ 802              		.loc 1 216 37 view .LVU272
+ 803 0176 0133     		adds	r3, r3, #1
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 22
+
+
+ 804 0178 C4F82831 		str	r3, [r4, #296]
+ 217:../../CM7/Core/Src/proto_codec.c ****             }
+ 805              		.loc 1 217 17 is_stmt 1 view .LVU273
+ 806 017c 2946     		mov	r1, r5
+ 807 017e 2046     		mov	r0, r4
+ 808              	.LVL79:
+ 217:../../CM7/Core/Src/proto_codec.c ****             }
+ 809              		.loc 1 217 17 is_stmt 0 view .LVU274
+ 810 0180 FFF7FEFF 		bl	reset_to_sof
+ 811              	.LVL80:
+ 812 0184 9EE7     		b	.L30
+ 813              	.LVL81:
+ 814              	.L32:
+ 217:../../CM7/Core/Src/proto_codec.c ****             }
+ 815              		.loc 1 217 17 view .LVU275
+ 816              	.LBE7:
+ 223:../../CM7/Core/Src/proto_codec.c ****             break;
+ 817              		.loc 1 223 13 is_stmt 1 view .LVU276
+ 223:../../CM7/Core/Src/proto_codec.c ****             break;
+ 818              		.loc 1 223 27 is_stmt 0 view .LVU277
+ 819 0186 0023     		movs	r3, #0
+ 820 0188 0370     		strb	r3, [r0]
+ 224:../../CM7/Core/Src/proto_codec.c ****     }
+ 821              		.loc 1 224 13 is_stmt 1 view .LVU278
+ 822 018a 9BE7     		b	.L30
+ 823              	.L61:
+ 824              	.LCFI5:
+ 825              		.cfi_def_cfa_offset 0
+ 826              		.cfi_restore 3
+ 827              		.cfi_restore 4
+ 828              		.cfi_restore 5
+ 829              		.cfi_restore 6
+ 830              		.cfi_restore 7
+ 831              		.cfi_restore 14
+ 224:../../CM7/Core/Src/proto_codec.c ****     }
+ 832              		.loc 1 224 13 is_stmt 0 view .LVU279
+ 833 018c 7047     		bx	lr
+ 834              		.cfi_endproc
+ 835              	.LFE4:
+ 837              		.section	.text.Proto_Parser_FeedBuffer,"ax",%progbits
+ 838              		.align	1
+ 839              		.global	Proto_Parser_FeedBuffer
+ 840              		.syntax unified
+ 841              		.thumb
+ 842              		.thumb_func
+ 844              	Proto_Parser_FeedBuffer:
+ 845              	.LVL82:
+ 846              	.LFB5:
+ 227:../../CM7/Core/Src/proto_codec.c **** 
+ 228:../../CM7/Core/Src/proto_codec.c **** void Proto_Parser_FeedBuffer(ProtoParser_t *parser, const uint8_t *buf, size_t len)
+ 229:../../CM7/Core/Src/proto_codec.c **** {
+ 847              		.loc 1 229 1 is_stmt 1 view -0
+ 848              		.cfi_startproc
+ 849              		@ args = 0, pretend = 0, frame = 0
+ 850              		@ frame_needed = 0, uses_anonymous_args = 0
+ 230:../../CM7/Core/Src/proto_codec.c ****     if (parser == NULL || buf == NULL) return;
+ 851              		.loc 1 230 5 view .LVU281
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 23
+
+
+ 852              		.loc 1 230 8 is_stmt 0 view .LVU282
+ 853 0000 0029     		cmp	r1, #0
+ 854 0002 18BF     		it	ne
+ 855 0004 0028     		cmpne	r0, #0
+ 856 0006 0DD0     		beq	.L75
+ 229:../../CM7/Core/Src/proto_codec.c ****     if (parser == NULL || buf == NULL) return;
+ 857              		.loc 1 229 1 view .LVU283
+ 858 0008 F8B5     		push	{r3, r4, r5, r6, r7, lr}
+ 859              	.LCFI6:
+ 860              		.cfi_def_cfa_offset 24
+ 861              		.cfi_offset 3, -24
+ 862              		.cfi_offset 4, -20
+ 863              		.cfi_offset 5, -16
+ 864              		.cfi_offset 6, -12
+ 865              		.cfi_offset 7, -8
+ 866              		.cfi_offset 14, -4
+ 867 000a 1546     		mov	r5, r2
+ 868 000c 0646     		mov	r6, r0
+ 869 000e 0F46     		mov	r7, r1
+ 870              	.LBB15:
+ 231:../../CM7/Core/Src/proto_codec.c ****     for (size_t i = 0; i < len; i++)
+ 871              		.loc 1 231 17 view .LVU284
+ 872 0010 0024     		movs	r4, #0
+ 873 0012 04E0     		b	.L72
+ 874              	.LVL83:
+ 875              	.L73:
+ 232:../../CM7/Core/Src/proto_codec.c ****     {
+ 233:../../CM7/Core/Src/proto_codec.c ****         Proto_Parser_FeedByte(parser, buf[i]);
+ 876              		.loc 1 233 9 is_stmt 1 discriminator 3 view .LVU285
+ 877 0014 395D     		ldrb	r1, [r7, r4]	@ zero_extendqisi2
+ 878 0016 3046     		mov	r0, r6
+ 879 0018 FFF7FEFF 		bl	Proto_Parser_FeedByte
+ 880              	.LVL84:
+ 231:../../CM7/Core/Src/proto_codec.c ****     for (size_t i = 0; i < len; i++)
+ 881              		.loc 1 231 34 discriminator 3 view .LVU286
+ 882 001c 0134     		adds	r4, r4, #1
+ 883              	.LVL85:
+ 884              	.L72:
+ 231:../../CM7/Core/Src/proto_codec.c ****     for (size_t i = 0; i < len; i++)
+ 885              		.loc 1 231 26 discriminator 1 view .LVU287
+ 886 001e AC42     		cmp	r4, r5
+ 887 0020 F8D3     		bcc	.L73
+ 888              	.LBE15:
+ 234:../../CM7/Core/Src/proto_codec.c ****     }
+ 235:../../CM7/Core/Src/proto_codec.c **** }...
+ 889              		.loc 1 235 1 is_stmt 0 view .LVU288
+ 890 0022 F8BD     		pop	{r3, r4, r5, r6, r7, pc}
+ 891              	.LVL86:
+ 892              	.L75:
+ 893              	.LCFI7:
+ 894              		.cfi_def_cfa_offset 0
+ 895              		.cfi_restore 3
+ 896              		.cfi_restore 4
+ 897              		.cfi_restore 5
+ 898              		.cfi_restore 6
+ 899              		.cfi_restore 7
+ 900              		.cfi_restore 14
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 24
+
+
+ 901              		.loc 1 235 1 view .LVU289
+ 902 0024 7047     		bx	lr
+ 903              		.cfi_endproc
+ 904              	.LFE5:
+ 906              		.text
+ 907              	.Letext0:
+ 908              		.file 2 "C:\\ST\\STM32CubeIDE_1.12.1\\STM32CubeIDE\\plugins\\com.st.stm32cube.ide.mcu.externaltool
+ 909              		.file 3 "C:\\ST\\STM32CubeIDE_1.12.1\\STM32CubeIDE\\plugins\\com.st.stm32cube.ide.mcu.externaltool
+ 910              		.file 4 "C:\\ST\\STM32CubeIDE_1.12.1\\STM32CubeIDE\\plugins\\com.st.stm32cube.ide.mcu.externaltool
+ 911              		.file 5 "../../CM7/Core/Inc/proto_codec.h"
+ 912              		.file 6 "C:\\ST\\STM32CubeIDE_1.12.1\\STM32CubeIDE\\plugins\\com.st.stm32cube.ide.mcu.externaltool
+ 913              		.file 7 "<built-in>"
+ARM GAS  D:\cygwin\tmp\ccd4AmML.s 			page 25
+
+
+DEFINED SYMBOLS
+                            *ABS*:00000000 proto_codec.c
+D:\cygwin\tmp\ccd4AmML.s:20     .text.reset_to_sof:00000000 $t
+D:\cygwin\tmp\ccd4AmML.s:25     .text.reset_to_sof:00000000 reset_to_sof
+D:\cygwin\tmp\ccd4AmML.s:66     .text.Proto_CRC16_Modbus:00000000 $t
+D:\cygwin\tmp\ccd4AmML.s:72     .text.Proto_CRC16_Modbus:00000000 Proto_CRC16_Modbus
+D:\cygwin\tmp\ccd4AmML.s:160    .text.Proto_BuildFrame:00000000 $t
+D:\cygwin\tmp\ccd4AmML.s:166    .text.Proto_BuildFrame:00000000 Proto_BuildFrame
+D:\cygwin\tmp\ccd4AmML.s:324    .text.Proto_Parser_Init:00000000 $t
+D:\cygwin\tmp\ccd4AmML.s:330    .text.Proto_Parser_Init:00000000 Proto_Parser_Init
+D:\cygwin\tmp\ccd4AmML.s:383    .text.Proto_Parser_FeedByte:00000000 $t
+D:\cygwin\tmp\ccd4AmML.s:389    .text.Proto_Parser_FeedByte:00000000 Proto_Parser_FeedByte
+D:\cygwin\tmp\ccd4AmML.s:420    .text.Proto_Parser_FeedByte:00000018 $d
+D:\cygwin\tmp\ccd4AmML.s:426    .text.Proto_Parser_FeedByte:0000001e $t
+D:\cygwin\tmp\ccd4AmML.s:838    .text.Proto_Parser_FeedBuffer:00000000 $t
+D:\cygwin\tmp\ccd4AmML.s:844    .text.Proto_Parser_FeedBuffer:00000000 Proto_Parser_FeedBuffer
+
+UNDEFINED SYMBOLS
+memcpy
+memset
