@@ -9,4 +9,4 @@
 
 The diagram below shows the FreeRTOS runtime flow of the application. The UART RX ISR pushes each received byte into `cmdQueue`; `CmdTask` parses the command (`'0'` stop blink, `'1'` start blink, `'2'` reset counter, `'3'` save to Flash) and dispatches it to `LedTask` or `FlashTask` through dedicated queues. All tasks report through `logQueue`, so `LogTask` is the only owner of the UART TX path (non-blocking logging).
 
-![RTOS task and queue data flow](task_queue_dataflow_v2.png)
+![RTOS task and queue data flow](task_queue_dataflow.png)
